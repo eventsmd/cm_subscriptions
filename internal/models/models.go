@@ -25,3 +25,9 @@ type EnrichmentMsg struct {
 	CityName         string   `json:"city_name,omitempty"`
 	CityType         string   `json:"city_type,omitempty"`
 }
+
+type MessageToSend struct {
+	TelegramId int64  `json:"telegram_id"`
+	Message    string `json:"message"`
+	Topic      string `json:"topic"`
+}
