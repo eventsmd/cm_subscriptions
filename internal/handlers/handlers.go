@@ -4,6 +4,7 @@ import (
 	"cm_subscriptions/internal/config"
 	"cm_subscriptions/internal/models"
 	"encoding/json"
+	"fmt"
 	"log"
 	"time"
 
@@ -79,6 +80,14 @@ func handleMessage(cfg config.Config, message *sqs.Message) {
 	}
 
 	tgMsg := tgbotapi.NewMessage(msg.TelegramId, msg.Message)
+
+	if msg.MessageId != nil && msg.ChatId != nil {
+		callbackData := fmt.Sprintf("o:%d:%d", *msg.MessageId, *msg.ChatId)
+		btn := tgbotapi.NewInlineKeyboardButtonData("Показать оригинал", callbackData)
+		keyboard := tgbotapi.NewInlineKeyboardMarkup(tgbotapi.NewInlineKeyboardRow(btn))
+		tgMsg.ReplyMarkup = keyboard
+	}
+
 	_, err = bot.Send(tgMsg)
 	if err != nil {
 		log.Printf("Error sending message to Telegram: %v", err)

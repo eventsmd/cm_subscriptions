@@ -76,6 +76,8 @@ func handleCallbackQuery(cfg config.Config, bot *tgbotapi.BotAPI, callbackQuery 
 		handleSubscriptionCallback(cfg, bot, callbackQuery, payload)
 	case "d:":
 		handleDeleteCallback(cfg, bot, callbackQuery, payload)
+	case "o:":
+		handleOriginalMessageCallback(cfg, bot, callbackQuery, payload)
 	default:
 		log.Printf("Неизвестный префикс в данных кнопки: %v", data)
 	}
@@ -168,6 +170,50 @@ func handleDeleteCallback(cfg config.Config, bot *tgbotapi.BotAPI, callbackQuery
 	msg := tgbotapi.NewMessage(callbackQuery.Message.Chat.ID, "Подписка успешно удалена.")
 	bot.Send(msg)
 }
+
+func handleOriginalMessageCallback(cfg config.Config, bot *tgbotapi.BotAPI, callbackQuery *tgbotapi.CallbackQuery, payload string) {
+	parts := strings.SplitN(payload, ":", 2)
+	if len(parts) != 2 {
+		log.Printf("Неверный формат данных кнопки оригинала: %v", payload)
+		return
+	}
+
+	messageId, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil {
+		log.Printf("Ошибка парсинга message_id: %v", err)
+		return
+	}
+
+	chatId, err := strconv.ParseInt(parts[1], 10, 64)
+	if err != nil {
+		log.Printf("Ошибка парсинга chat_id: %v", err)
+		return
+	}
+
+	conn, err := pgx.Connect(context.Background(), cfg.PostgresConnStr)
+	if err != nil {
+		log.Printf("Ошибка подключения к PostgreSQL: %v", err)
+		return
+	}
+	defer conn.Close(context.Background())
+
+	var originalText string
+	query := `SELECT text FROM telegram_messages WHERE id = $1 AND chat_id = $2`
+	err = conn.QueryRow(context.Background(), query, messageId, chatId).Scan(&originalText)
+	if err != nil {
+		log.Printf("Ошибка получения оригинального сообщения: %v", err)
+		callback := tgbotapi.NewCallback(callbackQuery.ID, "Оригинал не найден")
+		bot.Request(callback)
+		return
+	}
+
+	msg := tgbotapi.NewMessage(callbackQuery.Message.Chat.ID, originalText)
+	bot.Send(msg)
+
+	callback := tgbotapi.NewCallback(callbackQuery.ID, "")
+	bot.Request(callback)
+}
+
 func handleSubscribe(cfg config.Config, bot *tgbotapi.BotAPI, message *tgbotapi.Message) {
 	address := message.CommandArguments()
 	if address == "" {

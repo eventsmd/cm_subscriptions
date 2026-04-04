@@ -30,4 +30,6 @@ type MessageToSend struct {
 	TelegramId int64  `json:"telegram_id"`
 	Message    string `json:"message"`
 	Topic      string `json:"topic"`
+	MessageId  *int64 `json:"message_id"`
+	ChatId     *int64 `json:"chat_id"`
 }
